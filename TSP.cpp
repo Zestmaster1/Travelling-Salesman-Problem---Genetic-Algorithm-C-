@@ -8,6 +8,12 @@
 #include <iostream>
 using namespace std;
 
+int worldWidth = 500;
+int worldHeight = 500;
+
+int numPoints = 50;
+int popSize = 500;
+
 random_device rd;
 
 double xorshift64() {
@@ -26,9 +32,6 @@ int randomPos(int length) {
   return dist(rng);
 }
 
-int worldWidth = 500;
-int worldHeight = 500;
-
 struct Point {
   float x = xorshift64() * worldWidth;
   float y = xorshift64() * worldHeight;
@@ -46,8 +49,6 @@ struct Path {
 vector<Point> points;
 vector<Path> population;
 vector<Path> newPop;
-
-int popSize = 500;
 
 double getTotalDist(const Path &ind) {
   double totalDist = 0;
@@ -192,7 +193,7 @@ int main() {
   newPop.reserve(popSize);
 
   // initialize points
-  for (int i = 0; i < 200; i++) points.push_back(Point());
+  for (int i = 0; i < numPoints; i++) points.push_back(Point());
 
   // initialize population
   for (int i = 0; i < popSize; i++) {
