@@ -14,6 +14,10 @@ int worldHeight = 500;
 int numPoints = 50;
 int popSize = 500;
 
+int k = 3; // tournament size
+
+bool drawAll = true; // draw all paths vs only best path
+
 random_device rd;
 
 double xorshift64() {
@@ -61,8 +65,6 @@ double getTotalDist(const Path &ind) {
 
   return totalDist;
 }
-
-int k = 3;
 
 Path tournament() {
   Path *best = &population[randomPos(population.size())];
@@ -158,8 +160,6 @@ void step() {
   newPop.clear();
 }
 
-bool drawAll = true;
-
 void render() {
   BeginDrawing();
   ClearBackground(BLACK);
@@ -223,7 +223,7 @@ int main() {
 
     cout << stagnation << "\n";
 
-    if (stagnation >= 2500) CloseWindow();
+    // if (stagnation >= 2500) CloseWindow();
   }
 
   CloseWindow();
