@@ -1,3 +1,7 @@
+# Travelling Salesman Problem - Genetic Algorithm
+
+(requires raylib)
+
 A genetic algorithm evolves ordered routes visiting every point once, optimizing for shortest total distance. Each route is a permutation, starting and ending at index 0.
 
 Algorithm Details
