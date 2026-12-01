@@ -1,123 +1,125 @@
 #include <raylib.h>
-#include <vector>
-#include <random>
 #include <cstdint>
+#include <random>
+#include <vector>
 #include <cmath>
+#include <iostream>
 #include <utility>
 #include <algorithm>
-#include <iostream>
 using namespace std;
 
-int worldWidth = 500;
-int worldHeight = 500;
+const int worldWidth = 500;
+const int worldHeight = 500;
 
-int numPoints = 50;
-int popSize = 500;
+const int cityCount = 50;
+const int popSize = 500;
 
-int k = 3; // tournament size
+const int k = 3; // tournament size
+const float mutationRate = 0.3;
 
-bool drawAll = true; // draw all paths vs only best path
+const int frameRate = 30;
+const bool drawAll = true; // draw population vs just the best individual
 
-random_device rd;
+static random_device rd;
+static uint64_t state = (uint64_t(rd()) << 32) + rd();
 
-double xorshift64() {
-  static double scale = pow(2, 53);
-  static uint64_t state = (uint64_t(rd()) << 32) + rd();
+uint64_t xorshift64() {
   state ^= state << 13;
   state ^= state >> 7;
   state ^= state << 17;
-  return (state >> 11) / scale;
+  return state;
 }
 
-int randomPos(int length) {
-  if (length < 1) length = 1;
-  static mt19937_64 rng(rd());
-  uniform_int_distribution<int> dist(0, length - 1);
-  return dist(rng);
+double getRandom() {
+  static double max = pow(2, 53);
+  return (xorshift64() >> 11) / max;
 }
 
-struct Point {
-  float x = xorshift64() * worldWidth;
-  float y = xorshift64() * worldHeight;
+int randomPos(int length = 0) {
+  return floor(getRandom() * length);
+}
+
+struct City {
+  float x = getRandom() * worldWidth;
+  float y = getRandom() * worldHeight;
 };
 
 struct Path {
-  double totalDist = 0;
+  float totalDist = 0;
   vector<int> order;
 
-  Path(vector<int> initOrder = {}) {
+  Path(vector<int> initOrder) {
     this->order = move(initOrder);
   }
 };
 
-vector<Point> points;
+vector<City> cities;
 vector<Path> population;
 vector<Path> newPop;
 
 double getTotalDist(const Path &ind) {
   double totalDist = 0;
-
   for (size_t i = 1; i < ind.order.size(); i++) {
-    double dx = points[ind.order[i]].x - points[ind.order[i - 1]].x;
-    double dy = points[ind.order[i]].y - points[ind.order[i - 1]].y;
+    double dx = cities[ind.order[i]].x - cities[ind.order[i - 1]].x;
+    double dy = cities[ind.order[i]].y - cities[ind.order[i - 1]].y;
     totalDist += sqrt(dx * dx + dy * dy);
   }
-
   return totalDist;
 }
 
-Path tournament() {
+Path *tournament() {
   Path *best = &population[randomPos(population.size())];
 
   for (int i = 0; i < k - 1; i++) {
     Path &ind = population[randomPos(population.size())];
-    if (ind.totalDist < best->totalDist) best = &ind;
+    if (best->totalDist > ind.totalDist) best = &ind;
   }
 
-  return *best;
+  return best;
 }
 
 int stagnation = 0;
 
 void step() {
+  // reused vector to check for repeats on crossover
+  vector<bool> has(cityCount + 1, false);
+
   while (newPop.size() < popSize - 1) {
+    // clear has vector
+    for (int i = 0; i < cityCount + 1; i ++) has[i] = false;
 
     // crossover
-    Path parent1 = tournament();
-    Path parent2 = tournament();
+    Path *parent1 = tournament();
+    Path *parent2 = tournament();
 
-    int crossoverPoint = 1 + randomPos(points.size() - 2);
     vector<int> childOrder;
+    childOrder.reserve(cityCount + 1);
 
-    vector<bool> has(points.size(), false);
+    int crossoverPoint = 1 + randomPos(cityCount - 1);
 
     for (int i = 0; i < crossoverPoint; i++) {
-      int p = parent1.order[i];
-      childOrder.push_back(p);
-      has[p] = true;
+      childOrder.push_back(parent1->order[i]);
+      has[parent1->order[i]] = true;
     }
 
-    for (size_t i = 1; i < parent2.order.size() - 1; i++) {
-      int p = parent2.order[i];
-      if (!has[p]) childOrder.push_back(parent2.order[i]);
+    for (int i = 1; i < cityCount; i++) {
+      if (!has[parent2->order[i]]) {
+        childOrder.push_back(parent2->order[i]);
+      }
     }
-
     childOrder.push_back(0);
 
-    Path child(childOrder);
-
     // swap mutation
-    if (xorshift64() < 0.3) {
-      int i = 1 + randomPos(child.order.size() - 2);  
-      int j = 1 + randomPos(child.order.size() - 2);
-
-      swap(child.order[i], child.order[j]);
+    if (getRandom() < mutationRate) {
+      int a = 1 + randomPos(cityCount - 2);
+      int b = 1 + randomPos(cityCount - 2);
+      swap(childOrder[a], childOrder[b]);
     }
 
     // inversion mutation
-    if (xorshift64() < 0.3) {
-      int a = 1 + randomPos(child.order.size() - 2);
-      int b = 1 + randomPos(child.order.size() - 2);
+    if (getRandom() < mutationRate) {
+      int a = 1 + randomPos(childOrder.size() - 2);
+      int b = 1 + randomPos(childOrder.size() - 2);
 
       if (b < a) swap(a, b);
 
@@ -131,81 +133,89 @@ void step() {
       //   child.order[i] = reversedPath[i - a];
       // }
 
-      reverse(child.order.begin() + a, child.order.begin() + b + 1);
+      reverse(childOrder.begin() + a, childOrder.begin() + b + 1);
     }
 
+    Path child(move(childOrder));
     child.totalDist = getTotalDist(child);
-    newPop.push_back(move(child));
+    newPop.push_back(child);
   }
 
-
-  // finding best
-  Path overallBest = population.back();
-
-  bool newFound = false;
-
-  for (const Path &p : newPop) {
-    if (p.totalDist < overallBest.totalDist) {
-      overallBest = p;
-      newFound = true;
+  //find best
+  Path *overallBest = &population.back();
+  bool changed = false;
+  for (Path &p : population) {
+    if (p.totalDist < overallBest->totalDist) {
+      overallBest = &p;
+      changed = true;
     }
   }
 
-  if (newFound) {
+  newPop.push_back(move(*overallBest));
+  population = move(newPop);
+  newPop.reserve(popSize);
+
+  if (changed) {
     stagnation = 0;
   } else stagnation++;
-
-  newPop.push_back(move(overallBest));
-  population = move(newPop);
-  newPop.clear();
 }
 
 void render() {
   BeginDrawing();
   ClearBackground(BLACK);
 
-  size_t start = drawAll ? 0 : population.size() - 1;
+  static int start = drawAll ? 0 : popSize - 1;
+  static Color pathColor = drawAll ? Fade(WHITE, 0.015f) : WHITE;
 
-  for (size_t i = start; i < population.size(); i++) {
-    const Path &ind = population[i];
-    const Color c = drawAll ? Fade(WHITE, 0.015f) : WHITE;
+  // draw paths
+  for (int i = start; i < popSize; i++) {
+    const Path &p = population[i];
 
-    for (size_t j = 1; j < ind.order.size(); j++) {
+    for (int j = 1; j < cityCount + 1; j++) {
       DrawLineV(
-        { points[ind.order[j]].x, points[ind.order[j]].y },
-        { points[ind.order[j - 1]].x, points[ind.order[j - 1]].y },
-        c
+        { cities[p.order[j]].x, cities[p.order[j]].y },
+        { cities[p.order[j - 1]].x, cities[p.order[j - 1]].y },
+        pathColor
       );
     }
   }
 
-  for (int32_t i = points.size() - 1; i >= 0; i--) { 
-    // drawn backwards to ensure point 0 is on top
-    Color c = RED;
-    if (i == 0) c = GREEN;
-    DrawCircleV({ points[i].x, points[i].y }, 5, c);
+  // draw cities
+  for (int i = cityCount - 1; i >= 0; i--) {
+    Color cityColor = i == 0 ? GREEN : RED;
+    DrawCircleV({ cities[i].x, cities[i].y }, 5, cityColor);
   }
 
   EndDrawing();
 }
 
 int main() {
+  cout << "\n" << "Seed: " << to_string(state) << "\n\n";
+
+  // reserve memory for global vectors
+  cities.reserve(cityCount);
+  population.reserve(popSize);
   newPop.reserve(popSize);
 
-  // initialize points
-  for (int i = 0; i < numPoints; i++) points.push_back(Point());
+  // initialize cities
+  for (int i = 0; i < cityCount; i++) {
+    cities.push_back(City());
+  }
 
   // initialize population
   for (int i = 0; i < popSize; i++) {
     vector<int> order;
+    order.reserve(cityCount + 1);
 
-    for (size_t j = 0; j < points.size(); j++) order.push_back(j);
+    for (int j = 0; j < cityCount; j++) {
+      order.push_back(j);
+    }
     order.push_back(0);
 
-    for (size_t j = 0; j < order.size(); j++) {
-      int a = 1 + randomPos(order.size() - 2);
-      int b = 1 + randomPos(order.size() - 2);
-
+    // shuffle order
+    for (int j = 0; j < cityCount; j++) {
+      int a = 1 + randomPos(cityCount - 2);
+      int b = 1 + randomPos(cityCount - 2);
       swap(order[a], order[b]);
     }
 
@@ -213,14 +223,14 @@ int main() {
     ind.totalDist = getTotalDist(ind);
     population.push_back(ind);
   }
-  
-  InitWindow(worldWidth, worldHeight, "");
-  SetTargetFPS(60);
 
-  while (!WindowShouldClose()) {
-    render();
+  InitWindow(500, 500, "");
+  SetTargetFPS(frameRate);
+
+  // sim loop
+  while(!WindowShouldClose()) {
     step();
-
+    render();
     cout << stagnation << "\n";
 
     // if (stagnation >= 2500) CloseWindow();
