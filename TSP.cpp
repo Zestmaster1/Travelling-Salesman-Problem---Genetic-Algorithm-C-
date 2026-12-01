@@ -224,7 +224,7 @@ int main() {
     population.push_back(ind);
   }
 
-  InitWindow(500, 500, "");
+  InitWindow(worldWidth, worldHeight, "");
   SetTargetFPS(frameRate);
 
   // sim loop
