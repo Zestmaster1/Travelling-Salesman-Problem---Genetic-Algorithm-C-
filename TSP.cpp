@@ -79,6 +79,7 @@ Path *tournament() {
 }
 
 int stagnation = 0;
+Path *overallBest;
 
 void step() {
   // reused vector to check for repeats on crossover
@@ -142,7 +143,7 @@ void step() {
   }
 
   //find best
-  Path *overallBest = &population.back();
+  overallBest = &population.back();
   bool changed = false;
   for (Path &p : population) {
     if (p.totalDist < overallBest->totalDist) {
@@ -231,7 +232,8 @@ int main() {
   while(!WindowShouldClose()) {
     step();
     render();
-    cout << stagnation << "\n";
+    cout << "Stagnation: " << stagnation;
+    cout << "\t Best distance: " << overallBest->totalDist << "\n";
 
     // if (stagnation >= 2500) CloseWindow();
   }
