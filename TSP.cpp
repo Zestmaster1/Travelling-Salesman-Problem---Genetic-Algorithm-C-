@@ -17,7 +17,7 @@ const int popSize = 500;
 const int k = 3; // tournament size
 const float mutationRate = 0.3;
 
-const int frameRate = 30;
+const int frameRate = 0; // 0 for max speed
 const bool drawAll = true; // draw population vs just the best individual
 
 static random_device rd;
@@ -232,8 +232,8 @@ int main() {
   while(!WindowShouldClose()) {
     step();
     render();
-    cout << "Stagnation: " << stagnation;
-    cout << "\t Best distance: " << overallBest->totalDist << "\n";
+    cout << "Stagnation: " << stagnation << "\t Best distance: ";
+    cout << overallBest->totalDist << "\n";
 
     // if (stagnation >= 2500) CloseWindow();
   }
