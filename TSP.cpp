@@ -6,10 +6,10 @@
 #include <iostream>
 #include <utility>
 #include <algorithm>
-using namespace std;
 
 const int worldWidth = 500;
 const int worldHeight = 500;
+const int worldMargin = 25;
 
 const int cityCount = 50;
 const int popSize = 500;
@@ -17,13 +17,14 @@ const int popSize = 500;
 const int k = 3; // tournament size
 const float mutationRate = 0.3;
 
-const int frameRate = 30; // 0 for max speed
+const int stepsPerSec = 30; // 0 for max speed
 const bool drawAll = true; // draw population vs just the best individual
 
-static random_device rd;
-static uint64_t state = (uint64_t(rd()) << 32) + rd();
+static std::random_device rd;
+static uint64_t seed = (uint64_t(rd()) << 32) + rd();
 
 uint64_t xorshift64() {
+  static uint64_t state = seed;
   state ^= state << 13;
   state ^= state >> 7;
   state ^= state << 17;
@@ -40,22 +41,22 @@ int randomPos(int length = 0) {
 }
 
 struct City {
-  float x = getRandom() * worldWidth;
-  float y = getRandom() * worldHeight;
+  float x = worldMargin + getRandom() * (worldWidth - 2 * worldMargin);
+  float y = worldMargin + getRandom() * (worldHeight - 2 * worldMargin);
 };
 
 struct Path {
   float totalDist = 0;
-  vector<int> order;
+  std::vector<int> order;
 
-  Path(vector<int> initOrder) {
-    this->order = move(initOrder);
+  Path(std::vector<int> initOrder) {
+    this->order = std::move(initOrder);
   }
 };
 
-vector<City> cities;
-vector<Path> population;
-vector<Path> newPop;
+std::vector<City> cities;
+std::vector<Path> population;
+std::vector<Path> newPop;
 
 double getTotalDist(const Path &ind) {
   double totalDist = 0;
@@ -80,20 +81,20 @@ Path *tournament() {
 
 int stagnation = 0;
 Path *overallBest;
+double bestDist;
+// reused vector to check for repeats on crossover
+std::vector<bool> has(cityCount, false);
 
 void step() {
-  // reused vector to check for repeats on crossover
-  vector<bool> has(cityCount + 1, false);
-
   while (newPop.size() < popSize - 1) {
     // clear has vector
-    for (int i = 0; i < cityCount + 1; i ++) has[i] = false;
+    for (int i = 0; i < cityCount; i ++) has[i] = false;
 
     // crossover
     Path *parent1 = tournament();
     Path *parent2 = tournament();
 
-    vector<int> childOrder;
+    std::vector<int> childOrder;
     childOrder.reserve(cityCount + 1);
 
     int crossoverPoint = 1 + randomPos(cityCount - 1);
@@ -114,7 +115,7 @@ void step() {
     if (getRandom() < mutationRate) {
       int a = 1 + randomPos(cityCount - 2);
       int b = 1 + randomPos(cityCount - 2);
-      swap(childOrder[a], childOrder[b]);
+      std::swap(childOrder[a], childOrder[b]);
     }
 
     // inversion mutation
@@ -122,9 +123,9 @@ void step() {
       int a = 1 + randomPos(childOrder.size() - 2);
       int b = 1 + randomPos(childOrder.size() - 2);
 
-      if (b < a) swap(a, b);
+      if (b < a) std::swap(a, b);
 
-      vector<int> reversedPath;
+      // std::vector<int> reversedPath;
 
       // for (int i = b; i >= a; i--) {
       //   reversedPath.push_back(child.order[i]);
@@ -138,8 +139,16 @@ void step() {
     }
 
     Path child(move(childOrder));
-    child.totalDist = getTotalDist(child);
-    newPop.push_back(child);
+    if (child.order == parent1->order) {
+      child.totalDist = parent1->totalDist;
+    }
+    else if (child.order == parent2->order) {
+      child.totalDist = parent2->totalDist;
+    }
+    else {
+      child.totalDist = getTotalDist(child);
+    }
+    newPop.push_back(std::move(child));
   }
 
   //find best
@@ -151,8 +160,9 @@ void step() {
       changed = true;
     }
   }
+  bestDist = overallBest->totalDist;
 
-  newPop.push_back(move(*overallBest));
+  newPop.push_back(std::move(*overallBest));
   population = move(newPop);
   newPop.reserve(popSize);
 
@@ -191,8 +201,6 @@ void render() {
 }
 
 int main() {
-  cout << "\n" << "Seed: " << to_string(state) << "\n\n";
-
   // reserve memory for global vectors
   cities.reserve(cityCount);
   population.reserve(popSize);
@@ -205,7 +213,7 @@ int main() {
 
   // initialize population
   for (int i = 0; i < popSize; i++) {
-    vector<int> order;
+    std::vector<int> order;
     order.reserve(cityCount + 1);
 
     for (int j = 0; j < cityCount; j++) {
@@ -217,27 +225,28 @@ int main() {
     for (int j = 0; j < cityCount; j++) {
       int a = 1 + randomPos(cityCount - 2);
       int b = 1 + randomPos(cityCount - 2);
-      swap(order[a], order[b]);
+      std::swap(order[a], order[b]);
     }
 
-    Path ind(order);
+    Path ind(std::move(order));
     ind.totalDist = getTotalDist(ind);
-    population.push_back(ind);
+    population.push_back(std::move(ind));
   }
 
   InitWindow(worldWidth, worldHeight, "");
-  SetTargetFPS(frameRate);
+  SetTargetFPS(stepsPerSec);
 
   // sim loop
   while(!WindowShouldClose()) {
     step();
     render();
-    cout << "Stagnation: " << stagnation << "\t Best distance: ";
-    cout << overallBest->totalDist << "\n";
+    std::cout << "Best distance: " << bestDist << "\t\t";
+    std::cout << "Stagnation: " << stagnation << "\n";
 
     // if (stagnation >= 2500) CloseWindow();
   }
 
   CloseWindow();
+  std::cout << "\n" << "Seed: " << std::to_string(seed) << "\n\n";
   return 0;
 }
