@@ -36,7 +36,7 @@ double getRandom() {
   return (xorshift64() >> 11) / max;
 }
 
-int randomPos(int length = 0) {
+uint randomPos(uint length = 0) {
   return floor(getRandom() * length);
 }
 
@@ -81,7 +81,7 @@ Path *tournament() {
 }
 
 int stagnation = 0;
-Path *overallBest;
+Path *lastBest; // track last best individual
 double bestDist;
 // reused vector to check for repeats on crossover
 std::vector<bool> has(cityCount, false);
@@ -153,18 +153,18 @@ void step() {
   }
 
   // find best
-  overallBest = &population.back();
+  lastBest = &population.back();
   bool changed = false;
   for (Path &p : population) {
-    if (p.totalDist < overallBest->totalDist) {
-      overallBest = &p;
+    if (p.totalDist < lastBest->totalDist) {
+      lastBest = &p;
       changed = true;
     }
   }
 
-  bestDist = overallBest->totalDist;
+  bestDist = lastBest->totalDist;
 
-  newPop.push_back(std::move(*overallBest));
+  newPop.push_back(std::move(*lastBest));
   population = move(newPop);
   newPop.reserve(popSize);
 
