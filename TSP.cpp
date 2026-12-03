@@ -17,7 +17,7 @@ const int popSize = 250;
 const int k = 3; // tournament size
 const float mutationRate = 0.3;
 
-const int stepsPerSec = 0; // 0 for max speed
+const int stepsPerSec = 30; // 0 for max speed
 const bool drawAll = true; // draw population vs just the best individual
 
 static std::random_device rd;
