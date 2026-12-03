@@ -12,12 +12,12 @@ const int worldHeight = 500;
 const int worldMargin = 25;
 
 const int cityCount = 50;
-const int popSize = 500;
+const int popSize = 250;
 
 const int k = 3; // tournament size
 const float mutationRate = 0.3;
 
-const int stepsPerSec = 30; // 0 for max speed
+const int stepsPerSec = 0; // 0 for max speed
 const bool drawAll = true; // draw population vs just the best individual
 
 static std::random_device rd;
@@ -58,12 +58,13 @@ std::vector<City> cities;
 std::vector<Path> population;
 std::vector<Path> newPop;
 
+// precomputed distances
+float distances[cityCount][cityCount];
+
 double getTotalDist(const Path &ind) {
   double totalDist = 0;
   for (size_t i = 1; i < ind.order.size(); i++) {
-    double dx = cities[ind.order[i]].x - cities[ind.order[i - 1]].x;
-    double dy = cities[ind.order[i]].y - cities[ind.order[i - 1]].y;
-    totalDist += sqrt(dx * dx + dy * dy);
+    totalDist += distances[ind.order[i - 1]][ind.order[i]];
   }
   return totalDist;
 }
@@ -113,15 +114,15 @@ void step() {
 
     // swap mutation
     if (getRandom() < mutationRate) {
-      int a = 1 + randomPos(cityCount - 2);
-      int b = 1 + randomPos(cityCount - 2);
+      int a = 1 + randomPos(cityCount - 1);
+      int b = 1 + randomPos(cityCount - 1);
       std::swap(childOrder[a], childOrder[b]);
     }
 
     // inversion mutation
     if (getRandom() < mutationRate) {
-      int a = 1 + randomPos(childOrder.size() - 2);
-      int b = 1 + randomPos(childOrder.size() - 2);
+      int a = 1 + randomPos(cityCount - 1);
+      int b = 1 + randomPos(cityCount - 1);
 
       if (b < a) std::swap(a, b);
 
@@ -151,7 +152,7 @@ void step() {
     newPop.push_back(std::move(child));
   }
 
-  //find best
+  // find best
   overallBest = &population.back();
   bool changed = false;
   for (Path &p : population) {
@@ -160,6 +161,7 @@ void step() {
       changed = true;
     }
   }
+
   bestDist = overallBest->totalDist;
 
   newPop.push_back(std::move(*overallBest));
@@ -200,6 +202,19 @@ void render() {
   EndDrawing();
 }
 
+void initDistances() {
+  for (int i = 0; i < cityCount; i++) {
+    for (int j = i + 1; j < cityCount; j++) {
+      float dx = cities[i].x - cities[j].x;
+      float dy = cities[i].y - cities[j].y;
+      float dist = sqrt(dx * dx + dy * dy);
+
+      distances[i][j] = dist;
+      distances[j][i] = dist;
+    }
+  }
+}
+
 int main() {
   // reserve memory for global vectors
   cities.reserve(cityCount);
@@ -210,6 +225,9 @@ int main() {
   for (int i = 0; i < cityCount; i++) {
     cities.push_back(City());
   }
+
+  // precompute city distances
+  initDistances();
 
   // initialize population
   for (int i = 0; i < popSize; i++) {
@@ -223,8 +241,8 @@ int main() {
 
     // shuffle order
     for (int j = 0; j < cityCount; j++) {
-      int a = 1 + randomPos(cityCount - 2);
-      int b = 1 + randomPos(cityCount - 2);
+      int a = 1 + randomPos(cityCount - 1);
+      int b = 1 + randomPos(cityCount - 1);
       std::swap(order[a], order[b]);
     }
 
@@ -240,8 +258,8 @@ int main() {
   while(!WindowShouldClose()) {
     step();
     render();
-    std::cout << "Best distance: " << bestDist << "\t\t";
-    std::cout << "Stagnation: " << stagnation << "\n";
+    // std::cout << "Best distance: " << bestDist << "\t\t";
+    // std::cout << "Stagnation: " << stagnation << "\n";
 
     // if (stagnation >= 2500) CloseWindow();
   }
