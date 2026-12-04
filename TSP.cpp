@@ -19,6 +19,7 @@ const float mutationRate = 0.3;
 
 const int stepsPerSec = 30; // 0 for max speed
 const bool drawAll = true; // draw population vs just the best individual
+const bool logStats = false; // log best individual & stagnation
 
 static std::random_device rd;
 static uint64_t seed = (uint64_t(rd()) << 32) + rd();
@@ -36,8 +37,8 @@ float getRandom() {
   return (xorshift64() >> 11) / max;
 }
 
-uint randomPos(uint length = 0) {
-  return floor(getRandom() * length);
+uint randomPos(uint length) {
+  return getRandom() * length;
 }
 
 // precomputed distances
@@ -145,6 +146,26 @@ void step() {
       std::reverse(childOrder + a, childOrder + b + 1);
     }
 
+    // translocation mutation
+    if (getRandom() < mutationRate) {
+      uint16_t c = 1 + randomPos(cityCount - 1);
+      uint16_t loc = 1 + randomPos(cityCount - 1);
+
+      if (loc > c) {
+        std::rotate(
+          childOrder + c,
+          childOrder + c + 1,
+          childOrder + loc + 1
+        );
+      } else if (loc < c) {
+        std::rotate(
+          childOrder + loc,
+          childOrder + c,
+          childOrder + c + 1
+        );
+      }
+    }
+
     newPop.emplace_back(childOrder);
   }
 
@@ -248,8 +269,11 @@ int main() {
   while(!WindowShouldClose()) {
     step();
     render();
-    // std::cout << "Best distance: " << bestDist << "\t\t";
-    // std::cout << "Stagnation: " << stagnation << "\n";
+    
+    if (logStats) {
+      std::cout << "Best distance: " << bestDist << "\t\t";
+      std::cout << "Stagnation: " << stagnation << "\n";
+    }
 
     // if (stagnation >= 2500) CloseWindow();
   }
