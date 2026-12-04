@@ -33,8 +33,8 @@ uint64_t xorshift64() {
 }
 
 float getRandom() {
-  static double max = pow(2, 53);
-  return (xorshift64() >> 11) / max;
+  static double maxV = pow(2, 24);
+  return (xorshift64() >> 40) / maxV;
 }
 
 uint randomPos(uint length) {
