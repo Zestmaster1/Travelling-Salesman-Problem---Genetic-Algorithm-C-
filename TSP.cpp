@@ -15,7 +15,7 @@ const int cityCount = 40;
 const int popSize = 250;
 
 const uint8_t k = 3; // tournament size
-const float mutationRate = 0.3;
+const float mutationRate = 0.25;
 
 const int stepsPerSec = 30; // 0 for max speed
 const bool drawAll = true; // draw population vs just the best individual
