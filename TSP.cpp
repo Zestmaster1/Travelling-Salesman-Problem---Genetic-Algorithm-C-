@@ -6,6 +6,7 @@
 #include <iostream>
 #include <utility>
 #include <algorithm>
+#include <string>
 
 const int worldWidth = 500;
 const int worldHeight = 500;
@@ -15,7 +16,7 @@ const int cityCount = 40;
 const int popSize = 250;
 
 const uint8_t k = 3; // tournament size
-const float mutationRate = 0.25;
+const float mutationRate = 0.2;
 
 const int stepsPerSec = 30; // 0 for max speed
 const bool drawAll = true; // draw population vs just the best individual
@@ -37,7 +38,7 @@ float getRandom() {
   return (xorshift64() >> 40) / maxV;
 }
 
-uint randomPos(uint length) {
+int randomPos(int length) {
   return getRandom() * length;
 }
 
